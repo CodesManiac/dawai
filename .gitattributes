@@ -1,0 +1,3 @@
+# Binary parser fixtures should stay byte-for-byte and are not text diffs.
+src/server/documents/parsers/__fixtures__/*.pdf binary
+src/server/documents/parsers/__fixtures__/*.docx binary

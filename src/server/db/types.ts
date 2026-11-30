@@ -59,6 +59,79 @@ export type Source = {
   storagePath: string | null;
   sourceUrl: string | null;
   textContent: string | null;
+  extractedText: string | null;
+  wordCount: number | null;
+  contentHash: string | null;
+  contentVersion: number;
+  mimeType: string | null;
+  byteSize: number | null;
+  pageCount: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const SOURCE_ATTEMPT_KINDS = ["create", "replace"] as const;
+export type SourceAttemptKind = (typeof SOURCE_ATTEMPT_KINDS)[number];
+
+export const SOURCE_ATTEMPT_STATUSES = [
+  "reserved",
+  "uploaded",
+  "processing",
+  "ready",
+  "failed",
+  "cancelled",
+] as const;
+export type SourceAttemptStatus = (typeof SOURCE_ATTEMPT_STATUSES)[number];
+
+export type SourceIngestionAttempt = {
+  id: string;
+  userId: string;
+  sourceId: string;
+  kind: SourceAttemptKind;
+  status: SourceAttemptStatus;
+  storagePath: string | null;
+  mimeType: string | null;
+  byteSize: number | null;
+  fileSha256: string | null;
+  wordCount: number | null;
+  pageCount: number | null;
+  requiresUpload: boolean;
+  uploadExpiresAt: string | null;
+  uploadedAt: string | null;
+  processingStartedAt: string | null;
+  processingDeadline: string | null;
+  failureCode: string | null;
+  failureMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const STORAGE_CLEANUP_STATES = [
+  "reserved",
+  "staged",
+  "active",
+  "delete_pending",
+  "deleting",
+  "deleted",
+] as const;
+export type StorageCleanupState = (typeof STORAGE_CLEANUP_STATES)[number];
+
+export type StorageCleanupEntry = {
+  id: string;
+  userId: string;
+  sourceId: string | null;
+  attemptId: string | null;
+  bucketId: string;
+  objectPath: string;
+  state: StorageCleanupState;
+  byteSize: number | null;
+  deleteRequestedAt: string | null;
+  deleteNotBefore: string;
+  deletedAt: string | null;
+  deleteVerifiedAt: string | null;
+  deleteVerification: "deleted" | "missing" | null;
+  retryCount: number;
+  lastError: string | null;
   createdAt: string;
   updatedAt: string;
 };

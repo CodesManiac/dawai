@@ -8,7 +8,7 @@ test.describe("foundation site", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "Turn any source into understanding.",
     );
-    await expect(page.getByText("Learning database · Task 003").first()).toBeVisible();
+    await expect(page.getByText("Study packs · Source ingestion").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: /The foundation is in place/ })).toBeVisible();
   });
 

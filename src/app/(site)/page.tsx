@@ -41,21 +41,21 @@ const principles = [
 
 const ready = [
   "Email/password auth with server-validated sessions",
-  "Profiles, courses, study packs, and sources with RLS",
+  "Private study packs with ownership enforced by RLS",
+  "PDF, DOCX, TXT, pasted text, and public HTML ingestion",
+  "Signed direct-to-Storage uploads with server-side verification",
   "Typed learning repositories and pgTAP isolation tests",
   "Next.js App Router shell with strict TypeScript",
   "Semantic design tokens and accessible UI primitives",
-  "Montserrat UI with Source Serif 4 for learning content",
-  "Vitest, Testing Library, and Playwright smoke tests",
+  "Vitest, Testing Library, and isolated Playwright checks",
   "ESLint, Prettier, and architecture import boundaries",
-  "Environment template and documented conventions",
 ] as const;
 
 const deferred = [
-  "Study pack and source UI with retrieval and citations",
-  "AI provider adapter and live model calls",
-  "Document parsing, chunking, embeddings, and pgvector",
-  "Audio lessons, quizzes, tutoring, and TTS",
+  "Grounded AI tutoring with citations",
+  "Retrieval, chunking, embeddings, and pgvector",
+  "Quizzes, recall practice, and feedback",
+  "Audio lessons and TTS",
 ] as const;
 
 const heroFacts = [
@@ -75,7 +75,7 @@ export default function HomePage() {
           <div>
             <Badge variant="outline" className="border-progress/40 bg-progress/10">
               <span className="size-1.5 rounded-full bg-progress" aria-hidden="true" />
-              Learning database · Task 003
+              Study packs · Source ingestion
             </Badge>
 
             <h1 className="mt-6 max-w-2xl text-4xl leading-[1.02] font-extrabold tracking-[-0.045em] text-balance sm:text-5xl lg:text-6xl">
@@ -150,8 +150,8 @@ export default function HomePage() {
           </div>
 
           <p className="mt-5 text-xs text-ink-muted/70">
-            Accounts, sessions, and the learning database foundation are implemented. The learning
-            workspace above remains planned.
+            Accounts, study packs, and source ingestion are available. Grounded tutoring, practice,
+            and audio lessons remain planned.
           </p>
         </div>
       </section>
@@ -188,8 +188,8 @@ export default function HomePage() {
             </ul>
 
             <p className="mt-8 text-xs leading-relaxed text-ink-muted/70">
-              Auth and the learning database are implemented. The AI and document modules are still
-              contracts only.
+              Auth, the learning database, and document ingestion are implemented. AI providers
+              remain a contract until the next approved task.
             </p>
           </div>
 
@@ -201,22 +201,22 @@ export default function HomePage() {
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-[0.6875rem] font-bold tracking-[0.16em] text-progress uppercase">
-              Task 003 status
+              Release status
             </p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] text-balance sm:text-4xl">
-              The foundation is in place. The workspace isn&rsquo;t.
+              The foundation is in place. The study workspace is open.
             </h2>
             <p className="mt-4 text-base leading-relaxed text-ink-muted">
-              You can create an account, sign in, recover a password, and hold a server-validated
-              session. Profiles, courses, study packs, and source records are protected by RLS. A
-              learning UI, ingestion, AI, and audio are deliberately absent.
+              You can create an account, sign in, recover a password, and build a private library of
+              study packs and sources. Grounded tutoring, practice, and audio lessons remain
+              planned.
             </p>
           </div>
 
           <div className="mt-12 grid gap-4 md:grid-cols-2">
             <Card className="bg-surface/50">
               <CardHeader className="flex-row items-center justify-between gap-4">
-                <CardTitle>Ready in this task</CardTitle>
+                <CardTitle>Ready in this release</CardTitle>
                 <Badge variant="progress">Ready</Badge>
               </CardHeader>
               <CardContent>
@@ -259,11 +259,11 @@ export default function HomePage() {
                   Review first
                 </p>
                 <h2 className="mt-2 text-2xl font-extrabold tracking-[-0.03em]">
-                  Task 003 is implemented and awaiting review.
+                  Build a private source library today.
                 </h2>
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-muted">
-                  The learning database foundation is reviewable now. Learning UI, ingestion, AI,
-                  and audio remain out of scope until the next tasks are approved.
+                  Create an account to organize study packs and add documents, paste text, or fetch
+                  a public page. Grounded tutoring, practice, and audio remain planned.
                 </p>
               </div>
               <Button asChild variant="secondary" className="shrink-0">

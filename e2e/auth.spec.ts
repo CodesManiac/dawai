@@ -26,6 +26,13 @@ test.describe("protected routes", () => {
     await expect(page.getByRole("heading", { level: 1, name: SIGN_IN_HEADING })).toBeVisible();
   });
 
+  test("the study-pack workspace is protected too", async ({ page }) => {
+    await page.goto("/study-packs");
+
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Fstudy-packs$/);
+    await expect(page.getByRole("heading", { level: 1, name: SIGN_IN_HEADING })).toBeVisible();
+  });
+
   test("an unsafe next parameter is not reflected into a redirect", async ({ page }) => {
     await page.goto("/sign-in?next=https%3A%2F%2Fevil.example%2Fsteal");
 

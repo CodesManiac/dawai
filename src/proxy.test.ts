@@ -59,6 +59,20 @@ describe("proxy", () => {
     );
   });
 
+  it("redirects a guest from the study-pack workspace and preserves the destination", async () => {
+    session();
+
+    const response = await proxy(
+      request("/study-packs/8f14e45f-ea3b-4c1d-9f2a-7d6c5b4a3210?tab=sources"),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/sign-in?next=%2Fstudy-packs%2F8f14e45f-ea3b-4c1d-9f2a-7d6c5b4a3210%3Ftab%3Dsources",
+    );
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
   it("keeps an authenticated user out of guest-only auth screens", async () => {
     session({ user: { id: "user-1" } });
 
@@ -79,6 +93,15 @@ describe("proxy", () => {
     session({ user: { id: "user-1" } });
 
     const response = await proxy(request("/dashboard"));
+
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("marks authenticated study-pack responses as private", async () => {
+    session({ user: { id: "user-1" } });
+
+    const response = await proxy(request("/study-packs"));
 
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("cache-control")).toContain("no-store");

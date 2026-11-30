@@ -5,6 +5,7 @@ import {
   courseUpdateSchema,
   profileUpdateSchema,
   sourceCreateSchema,
+  sourceUpdateSchema,
   studyPackCreateSchema,
   uuidSchema,
 } from "@/server/db/schemas";
@@ -39,13 +40,22 @@ describe("learning input schemas", () => {
     expect(profileUpdateSchema.safeParse({ displayName: null }).success).toBe(true);
   });
 
-  it("validates source locator and failure-state combinations", () => {
+  it("validates source locator combinations", () => {
     expect(
       sourceCreateSchema.safeParse({
         studyPackId: STUDY_PACK_ID,
         type: "text",
         title: "Notes",
         textContent: "A note",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      sourceCreateSchema.safeParse({
+        studyPackId: STUDY_PACK_ID,
+        type: "webpage",
+        title: "A page",
+        sourceUrl: "https://example.test/page",
       }).success,
     ).toBe(true);
 
@@ -63,10 +73,21 @@ describe("learning input schemas", () => {
         studyPackId: STUDY_PACK_ID,
         type: "text",
         title: "Notes",
-        status: "failed",
+        sourceUrl: "https://example.test/page",
       }).success,
     ).toBe(false);
 
+    expect(
+      sourceCreateSchema.safeParse({
+        studyPackId: STUDY_PACK_ID,
+        type: "document",
+        title: "A document",
+        sourceUrl: "https://example.test/page",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects protected source fields instead of silently dropping them", () => {
     expect(
       sourceCreateSchema.safeParse({
         studyPackId: STUDY_PACK_ID,
@@ -75,14 +96,56 @@ describe("learning input schemas", () => {
         status: "ready",
         textContent: "A note",
       }).success,
+    ).toBe(false);
+
+    expect(
+      sourceCreateSchema.safeParse({
+        studyPackId: STUDY_PACK_ID,
+        type: "text",
+        title: "Notes",
+        failureMessage: "failed",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      sourceCreateSchema.safeParse({
+        studyPackId: STUDY_PACK_ID,
+        type: "text",
+        title: "Notes",
+        storagePath: "private/path",
+      }).success,
+    ).toBe(false);
+
+    expect(sourceUpdateSchema.safeParse({ title: "New title" }).success).toBe(true);
+    expect(sourceUpdateSchema.safeParse({ metadata: { language: "en" } }).success).toBe(true);
+    expect(sourceUpdateSchema.safeParse({}).success).toBe(false);
+    expect(sourceUpdateSchema.safeParse({ status: "ready" }).success).toBe(false);
+    expect(sourceUpdateSchema.safeParse({ type: "text" }).success).toBe(false);
+    expect(sourceUpdateSchema.safeParse({ studyPackId: STUDY_PACK_ID }).success).toBe(false);
+    expect(sourceUpdateSchema.safeParse({ storagePath: "private/path" }).success).toBe(false);
+    expect(sourceUpdateSchema.safeParse({ sourceUrl: "https://example.test" }).success).toBe(false);
+    expect(sourceUpdateSchema.safeParse({ textContent: "text" }).success).toBe(false);
+  });
+
+  it("enforces the 100,000-character pasted-text limit", () => {
+    const maximum = "a".repeat(100_000);
+    const tooLong = "a".repeat(100_001);
+
+    expect(
+      sourceCreateSchema.safeParse({
+        studyPackId: STUDY_PACK_ID,
+        type: "text",
+        title: "Notes",
+        textContent: maximum,
+      }).success,
     ).toBe(true);
 
     expect(
       sourceCreateSchema.safeParse({
         studyPackId: STUDY_PACK_ID,
-        type: "webpage",
-        title: "A page",
-        status: "ready",
+        type: "text",
+        title: "Notes",
+        textContent: tooLong,
       }).success,
     ).toBe(false);
   });

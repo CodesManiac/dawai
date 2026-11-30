@@ -3,7 +3,7 @@ begin;
 set search_path = public, extensions;
 create extension if not exists pgtap with schema extensions;
 
-select plan(40);
+select plan(41);
 
 -- Disposable identities. The profile trigger must run for both.
 insert into auth.users (
@@ -363,13 +363,13 @@ select is(
 );
 select is(
   current_setting('test.cross_pack_insert'),
-  '23503',
+  'P0001',
   'source insert cannot attach another user''s pack'
 );
 select is(
   current_setting('test.cross_pack_update'),
-  '23503',
-  'source update cannot attach another user''s pack'
+  '42501',
+  'source update cannot move a source to another pack'
 );
 
 -- Database constraints -----------------------------------------------------
@@ -414,10 +414,25 @@ select set_config(
 );
 reset role;
 
+-- The authenticated role cannot set status directly. Exercise the database
+-- constraint itself as the owner so a protected-column denial does not mask it.
+select set_config(
+  'test.invalid_ready_constraint',
+  public.learning_test_sqlstate(
+    'insert into public.sources (user_id, study_pack_id, source_type, title, status) values (''11111111-1111-1111-1111-111111111111'', ''55555555-5555-5555-5555-555555555555'', ''text'', ''invalid ready'', ''ready'')'
+  ),
+  true
+);
+
 select is(current_setting('test.duplicate_code'), '23505', 'course codes are unique per user');
 select is(current_setting('test.invalid_type'), '23514', 'invalid source types are rejected');
 select is(
   current_setting('test.invalid_ready'),
+  '42501',
+  'authenticated callers cannot set source status'
+);
+select is(
+  current_setting('test.invalid_ready_constraint'),
   '23514',
   'a ready source requires its matching locator'
 );

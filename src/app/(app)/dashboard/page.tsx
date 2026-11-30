@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Fingerprint, KeyRound, Mail, ShieldCheck } from "lucide-react";
+import { CalendarDays, Fingerprint, KeyRound, Layers3, Mail, ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,12 +21,12 @@ type DashboardPageProps = {
 
 const nextSteps = [
   {
-    title: "Study packs",
-    body: "Group sources into a focused pack and keep the questions that came out of it.",
+    title: "Grounded tutoring",
+    body: "Ask questions about a source and get answers tied to the exact page or passage.",
   },
   {
-    title: "Source ingestion",
-    body: "Upload a document or paste a URL, then ask questions anchored to page and timestamp.",
+    title: "Practice and feedback",
+    body: "Use recall prompts, quizzes, and feedback built from the same source.",
   },
   {
     title: "Audio lessons",
@@ -82,8 +82,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             Welcome back, {displayNameFor(fullName, user.email)}.
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-ink-muted">
-            Your account is live. Authentication and the learning database foundation are in place;
-            the learning workspace comes later.
+            Your account is live. Create study packs, add documents or public pages, and keep your
+            source library organized. Grounded tutoring, practice, and audio lessons come later.
           </p>
 
           <div className="mt-6 max-w-xl space-y-3">
@@ -148,7 +148,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 </div>
               </dl>
 
-              <div className="mt-4 border-t border-border pt-4">
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/study-packs">
+                    <Layers3 aria-hidden="true" />
+                    Open study packs
+                  </Link>
+                </Button>
                 <Button asChild variant="outline" size="sm">
                   <Link href={ACCOUNT_PASSWORD_PATH}>
                     <KeyRound aria-hidden="true" />
@@ -193,8 +199,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               What this account will unlock.
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              These are planned capabilities, not shipped features. Each one requires its own
-              approved task.
+              Study packs and source ingestion are available today. The capabilities below are
+              planned and each requires its own approved task.
             </p>
           </div>
 

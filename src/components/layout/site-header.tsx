@@ -27,7 +27,7 @@ function SiteHeader() {
           </nav>
 
           <Badge variant="outline" className="hidden md:inline-flex">
-            Learning DB · Task 003
+            Study workspace
           </Badge>
         </div>
       </div>
