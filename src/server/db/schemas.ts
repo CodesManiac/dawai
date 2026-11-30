@@ -1,11 +1,6 @@
 import { z } from "zod";
 
-import {
-  SOURCE_STATUSES,
-  SOURCE_TYPES,
-  STUDY_PACK_STATUSES,
-  type SourceType,
-} from "@/server/db/types";
+import { SOURCE_TYPES, STUDY_PACK_STATUSES } from "@/server/db/types";
 
 export const uuidSchema = z.uuid({
   error: "Enter a valid identifier.",
@@ -40,23 +35,9 @@ const optionalDisplayNameSchema = z
 
 const metadataSchema = z.record(z.string(), z.unknown());
 
-const optionalStoragePathSchema = z
-  .string()
-  .trim()
-  .max(1024, { error: "Use 1024 characters or fewer." })
-  .nullable()
-  .optional();
-
 const optionalSourceTextSchema = z
   .string()
-  .max(1_000_000, { error: "Use 1,000,000 characters or fewer." })
-  .nullable()
-  .optional();
-
-const optionalFailureMessageSchema = z
-  .string()
-  .trim()
-  .max(2000, { error: "Use 2000 characters or fewer." })
+  .max(100_000, { error: "Use 100,000 characters or fewer." })
   .nullable()
   .optional();
 
@@ -76,23 +57,6 @@ function hasAtLeastOneValue(values: Record<string, unknown>): boolean {
 
 function hasText(value: string | null | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
-}
-
-function hasReadyLocator(values: {
-  type: SourceType;
-  storagePath?: string | null;
-  sourceUrl?: string | null;
-  textContent?: string | null;
-}): boolean {
-  if (values.type === "document") {
-    return hasText(values.storagePath);
-  }
-
-  if (values.type === "text") {
-    return hasText(values.textContent);
-  }
-
-  return hasText(values.sourceUrl);
 }
 
 export const profileUpdateSchema = z
@@ -130,69 +94,68 @@ const sourceCreateShape = {
   type: z.enum(SOURCE_TYPES),
   title: titleSchema,
   metadata: metadataSchema.optional(),
-  status: z.enum(SOURCE_STATUSES).optional(),
-  failureMessage: optionalFailureMessageSchema,
-  storagePath: optionalStoragePathSchema,
   sourceUrl: optionalSourceUrlSchema,
   textContent: optionalSourceTextSchema,
 };
 
-export const sourceCreateSchema = z.object(sourceCreateShape).superRefine((value, context) => {
-  if (value.type === "document" && hasText(value.sourceUrl)) {
-    context.addIssue({
-      code: "custom",
-      path: ["sourceUrl"],
-      message: "Document sources use a storage path, not a URL.",
-    });
-  }
+// Status, failure state, upload paths, extraction results, and ownership are
+// protected database columns written only by the service-role ingestion RPCs.
+// Strict objects reject attempts to smuggle those fields through the Task 003
+// repository instead of silently dropping them.
+export const sourceCreateSchema = z
+  .strictObject(sourceCreateShape)
+  .superRefine((value, context) => {
+    if (value.type === "document" && (hasText(value.sourceUrl) || hasText(value.textContent))) {
+      context.addIssue({
+        code: "custom",
+        path: ["type"],
+        message: "Document sources are created by the upload flow, not with a URL or pasted text.",
+      });
+    }
 
-  if (value.type === "text" && (hasText(value.storagePath) || hasText(value.sourceUrl))) {
-    context.addIssue({
-      code: "custom",
-      path: ["type"],
-      message: "Text sources use pasted text, not a storage path or URL.",
-    });
-  }
+    if (value.type === "text" && hasText(value.sourceUrl)) {
+      context.addIssue({
+        code: "custom",
+        path: ["type"],
+        message: "Text sources use pasted text, not a URL.",
+      });
+    }
 
-  if (
-    (value.type === "webpage" || value.type === "video") &&
-    (hasText(value.storagePath) || hasText(value.textContent))
-  ) {
-    context.addIssue({
-      code: "custom",
-      path: ["type"],
-      message: "Web and video sources use a URL, not a storage path or pasted text.",
-    });
-  }
+    if (value.type === "text" && !hasText(value.textContent)) {
+      context.addIssue({
+        code: "custom",
+        path: ["textContent"],
+        message: "Paste the text for this source.",
+      });
+    }
 
-  if (value.status === "failed" && !hasText(value.failureMessage)) {
-    context.addIssue({
-      code: "custom",
-      path: ["failureMessage"],
-      message: "Explain why the source failed.",
-    });
-  }
+    if ((value.type === "webpage" || value.type === "video") && hasText(value.textContent)) {
+      context.addIssue({
+        code: "custom",
+        path: ["type"],
+        message: "Web and video sources use a URL, not pasted text.",
+      });
+    }
 
-  if (value.status !== "failed" && hasText(value.failureMessage)) {
-    context.addIssue({
-      code: "custom",
-      path: ["failureMessage"],
-      message: "Failure details require a failed source status.",
-    });
-  }
+    if ((value.type === "webpage" || value.type === "video") && !hasText(value.sourceUrl)) {
+      context.addIssue({
+        code: "custom",
+        path: ["sourceUrl"],
+        message: "Enter the public URL for this source.",
+      });
+    }
+  });
 
-  if (value.status === "ready" && !hasReadyLocator(value)) {
-    context.addIssue({
-      code: "custom",
-      path: ["status"],
-      message: "A ready source needs its matching storage path, URL, or pasted text.",
-    });
-  }
-});
+export const sourceIdsSchema = z.array(uuidSchema).max(10);
 
-export const sourceUpdateSchema = z.object(sourceCreateShape).partial().refine(hasAtLeastOneValue, {
-  error: "Provide at least one source field to update.",
-});
+export const sourceUpdateSchema = z
+  .strictObject({
+    title: titleSchema.optional(),
+    metadata: metadataSchema.optional(),
+  })
+  .refine(hasAtLeastOneValue, {
+    error: "Provide at least one source field to update.",
+  });
 
 export const studyPackListFilterSchema = z.object({
   courseId: uuidSchema.nullable().optional(),
@@ -206,3 +169,4 @@ export type UpdateStudyPackInput = z.infer<typeof studyPackUpdateSchema>;
 export type CreateSourceInput = z.infer<typeof sourceCreateSchema>;
 export type UpdateSourceInput = z.infer<typeof sourceUpdateSchema>;
 export type StudyPackListFilterInput = z.infer<typeof studyPackListFilterSchema>;
+export type SourceIdsInput = z.infer<typeof sourceIdsSchema>;

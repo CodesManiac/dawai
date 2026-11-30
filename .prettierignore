@@ -8,3 +8,4 @@ test-results
 package-lock.json
 next-env.d.ts
 supabase/.temp/
+src/server/documents/parsers/__fixtures__/

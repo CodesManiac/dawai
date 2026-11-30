@@ -29,7 +29,7 @@ const NON_REDIRECT_TARGETS: readonly string[] = [
 ];
 
 /** Route prefixes that require a session. Keep in sync with `(app)` routes. */
-const PROTECTED_PREFIXES = [DEFAULT_AUTHENTICATED_PATH, "/account"] as const;
+const PROTECTED_PREFIXES = [DEFAULT_AUTHENTICATED_PATH, "/account", "/study-packs"] as const;
 
 function matchesPath(pathname: string, target: string): boolean {
   return pathname === target || pathname.startsWith(`${target}/`);

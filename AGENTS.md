@@ -8,27 +8,53 @@ and explain why.
 
 Dawai is an AI-powered learning companion for documents, webpages, and educational video. The
 target experience is source-grounded explanation, audio lessons, interactive tutoring, quizzes, and
-personalized feedback.
+personalized feedback. The intended portfolio release is a publicly accessible MVP that real users
+can register for and use, not only a private learning tool or demonstration. Public-MVP release gates
+are recorded below and in `README.md`; deferring one is not a claim that it is complete.
 
-**Current state: Task 003 — Learning database foundation.** Task 002 authentication remains the
-merged baseline: email/password accounts, server-validated sessions, a protected dashboard, email
-confirmation, password recovery/reset, and authenticated password change with Supabase Auth.
-Task 003 adds versioned Supabase migrations for `profiles`, `courses`, study packs, and sources,
-database-enforced ownership with RLS and column-level grants, same-owner composite foreign keys,
-profile provisioning on signup, typed repositories in `src/server/db`, and pgTAP integration tests.
-The repository also contains the Task 001 shell, design tokens, shared primitives, contracts, tests,
-and documentation.
+**Current state: Task 004 — Study Pack Ingestion, Phase 2B plus Batch B local remediation
+(implemented, live-verified, pending commit).**
+Task 002 authentication and Task 003’s learning database remain the merged baseline: email/password
+accounts, server-validated sessions, a protected dashboard, Supabase Auth flows, `profiles`,
+`courses`, study packs, and sources with RLS, column-level grants, same-owner composite foreign keys,
+and typed repositories.
+
+Task 004 Phase 1 added the server-only parser layer for PDF, DOCX, TXT, and HTML, dependency
+evaluation, and local adversarial and performance tests. Phase 2A hardened the forward-only ingestion
+migrations with service-only abuse limits, protected RPCs, a durable cleanup ledger, pgTAP coverage,
+a narrow server-only service-role RPC adapter, DOCX XML hardening, and a read-only existing-data
+preflight. Phase 2B adds the authenticated study-pack workspace and server-only ingestion workflow:
+pack create/list/view/delete, document/text/public-URL sources, signed direct-to-Storage uploads,
+extraction, duplicate detection, replacement, retry, cancellation, deadline enforcement, download
+authorization, bounded best-effort cleanup, and idempotent cleanup retries.
+
+The three Task 004 ingestion migrations are applied to the hosted Dawai project. Live ingestion,
+cross-user isolation, the fixed Storage cleanup transport (exercised with `runStorageCleanup()`), and
+the cleanup ledger were verified against the hosted project. The database was returned to baseline:
+one original auth user, zero Storage objects, zero cleanup debt, and four preserved terminal cleanup
+ledger entries. The migrations and the Phase 2B implementation remain **uncommitted** in this
+checkout. There is no production background cleanup worker, no account-deletion draining path, and
+no authenticated study-pack E2E suite. The guest `/study-packs` redirect is verified in an isolated
+browser test. The application runs on Next.js 16.4.6 after the November 2026 security patch. Node.js
+24 is the supported runtime: `engines` is `^24.15.0`, `.nvmrc` selects Node 24, and Vercel is
+intended to select Node 24 from `engines` (actual deployment runtime, region, and limits remain
+unverified). The repository also contains the Task 001 shell, design tokens, shared primitives,
+contracts, tests, and documentation.
 
 Not implemented, and **not to be added without explicit approval**:
 
-- Study pack/product CRUD screens or a learning UI
+- Course selection in the study-pack UI, search, advanced editing, or a broader learning UI
 - Live AI provider calls or prompt/agent pipelines
-- Document upload, parsing, chunking, embeddings, retrieval, or `pgvector`
-- Quizzes, TTS/audio generation, tutoring, or analytics
+- Chunking, embeddings, retrieval, or `pgvector`
+- Further hosted migration/Storage changes, new Storage policies, or deployment changes
+- Production background cleanup workers or scheduled cleanup jobs
+- OCR, quizzes, TTS/audio generation, tutoring, or analytics
 - CI workflows or deployment configuration
 
-Task 004 starts only after Task 003 is reviewed and approved. Do not “helpfully” implement the next
-task in advance.
+Task 004 Phase 2B is implemented and live-verified but uncommitted. The Phase A remediation,
+Next.js security upgrade, and Batch B cleanup are local-only changes in the same working tree.
+Further hosted writes, deployment changes, credential rotation, and Task 005 (AI provider adapter)
+require explicit approval. Do not “helpfully” implement the next phase or task in advance.
 
 ## Commands
 
@@ -109,11 +135,12 @@ document it and enforce it in review. Do not weaken a rule to make an import com
   React or expose the service-role key. Create a client per request; never cache one in module scope.
 - **`src/server/ai`** — provider contracts and (later) vendor adapters. Features depend on
   `AiProvider`, never directly on a model SDK.
-- **`src/server/documents`** — extraction, chunking, citation locators, and future ingestion
-  orchestration. Keep page/timestamp provenance with every segment.
+- **`src/server/documents`** — extraction, local ingestion orchestration, SSRF-protected public
+  fetching, Storage coordination, citation locators, and future chunking. Keep page/timestamp
+  provenance with every segment.
 - **`src/server/db`** — repository contracts, zod input schemas, row-to-domain mapping, and
   Supabase-backed implementations. Accept a request-scoped client; never accept a user ID from a
-  caller; never use a service-role client. SQL migrations and RLS policies live in
+  caller; never use a service-role client in this boundary. SQL migrations and RLS policies live in
   `supabase/migrations/`.
 - **`supabase/`** — versioned SQL migrations and pgTAP integration tests. The migrations are the
   schema source of truth; review them before applying and never run a destructive reset against the
@@ -251,6 +278,103 @@ document it and enforce it in review. Do not weaken a rule to make an import com
   ownership immutability, association rejection, CRUD, and cascade behavior must be tested against a
   real Postgres/Supabase instance.
 
+### Ingestion (Task 004)
+
+- Source extraction lives in `src/server/documents/parsers` and is server-only. Supported inputs are
+  PDF, DOCX, strict UTF-8 TXT, and static HTML. There is no OCR, headless browser, JavaScript
+  execution, or arbitrary URL fetching in the parser layer. Validate every boundary input and reject
+  malformed files with a typed error.
+- Approved product limits are 10 MiB per file and 100,000 extracted characters per source, without
+  silent truncation. A study pack may hold at most 10 sources; a student may own at most 20 study
+  packs. Count pending, processing, ready, and failed sources; deleting a source frees a slot.
+- Duplicate detection is SHA-256 of normalized extracted text, scoped to one study pack. A
+  replacement is staged and committed all-or-nothing while preserving the source ID and the previous
+  ready content until commit.
+- Protected processing, extraction, storage, and ownership fields are written only through narrow
+  ownership-checked PostgreSQL functions called by a server-only service-role adapter. Resolve the
+  actor from the validated session server-side; never accept an actor ID, state transition, or
+  processing token from the browser. Never expose, log, or bundle the service-role key, signed URLs,
+  or processing tokens. The authoritative live token is `source_ingestion_attempts.processing_token`;
+  `sources` must not store a redundant token. Owner reads of attempt and cleanup rows are
+  column-limited, and live `processing_token` and `delete_claim_token` values are service-role-only.
+  Source repository reads use an explicit safe column list, never `select("*")`.
+- The ingestion RPCs enforce ownership, attempt state, processing tokens, deadlines, duplicate
+  handling, limits, and the cleanup ledger in PostgreSQL. Grant `execute` only to `service_role`;
+  revoke it from `public`, `anon`, and `authenticated`. Re-authorize existence and ownership
+  defensively inside each function.
+- Storage is private. Use server-generated unique object paths, `x-upsert: false`, and revalidate
+  downloaded size, SHA-256, and MIME type before finalize. Never use `upsert: true`; a signed upload
+  token is replayable until expiry. Downloads use short-lived signed URLs after server-side
+  ownership validation, a `${actorId}/${sourceId}/${attemptId}/original` path check, and a
+  cross-check against the matching ready attempt row. Private Storage plus
+  RLS-enabled `storage.objects` with zero client policies (default-deny) is sufficient: the server
+  signs and reads every object with the service role (which bypasses RLS), and the browser only ever
+  receives short-lived signed URLs. The normal migration role must not create a policy on
+  `storage.objects`. `supabase/scripts/storage_source_files_policy.sql` is retained as optional
+  defense-in-depth (a `RESTRICTIVE` deny policy applied later by the `storage.objects` owner or a
+  member of that role, if desired). Run
+  `supabase/scripts/verify_storage_source_files.sql` after the bucket is created to confirm it is
+  private, limits and MIME allow-list match, RLS is enabled, and no client-access policy exists.
+- Cleanup is recorded in the durable owner-scoped ledger before work starts. A claim issues a
+  `delete_claim_token`; completion requires the matching token, a live lease, and a verified Storage
+  `deleted`/`missing` outcome. `delete_not_before` is the signed-upload token expiry so cleanup cannot
+  run while a late token could still recreate the object. Run a small, time-boxed best-effort cleanup
+  after authenticated ingestion actions, bound deletion and explicit retry cleanup too, leave
+  unfinished claims leased for a later retry, and keep explicit retry as the fallback. Do not add
+  background workers or claim deletion succeeded before the ledger records it. Treat an
+  already-missing object as success. Count only `delete_pending`/`deleting` as pending cleanup;
+  `reserved`, `staged`, and `active` are live or staged uploads, not cleanup debt. Report the actual
+  remaining ledger count after a bounded batch and distinguish rows waiting for `delete_not_before`
+  from rows eligible now. Preserve ledger rows for reconciliation. If a database source deletion
+  succeeds but cleanup cannot start or finish, report the deletion as successful with unconfirmed
+  Storage cleanup, not as a deletion failure.
+- Abuse limits live in the single service-only `ingestion_limits` row: 3 outstanding upload
+  reservations per student, 1 active processing attempt per source, 10 processing starts per student
+  per rolling hour, 3 processing starts per source per rolling hour, a 24-hour abandoned-reservation
+  TTL, 100 MB of outstanding staged uploads per student, a 60-second processing lease, and bounded
+  cleanup claims. Change them through a reviewed migration, not a second application-side copy.
+- Parser dependencies are `pdfjs-dist` (legacy Node build), `mammoth`, and `cheerio/slim`. TXT uses
+  strict native UTF-8 decoding; HTML uses bounded charset detection with native `TextDecoder`. Word
+  counts use `Intl.Segmenter` with a documented fallback. Do not add a ZIP/OCR/browser dependency
+  without evaluating it against the bounded custom DOCX validator and the approved scope.
+- DOCX `.xml`, `.rels`, and `.vml` entries are validated before Mammoth: DOCTYPE/DTD/ENTITY
+  declarations, unknown or unterminated entities, invalid numeric references, malformed markup,
+  non-UTF-8 declarations, invalid XML characters, and excessive depth/element/attribute counts are
+  rejected. Keep the adversarial fixtures and limits in sync with the validator.
+- The local Phase 2B flow is split between the authenticated Server Actions and UI in
+  `src/features/ingestion` and the server-only orchestration in
+  `src/server/documents/ingestion`. Server Actions call `requireUser()`, create request-scoped
+  repositories, and pass the verified actor ID to the ingestion service. Presentation components
+  never import the service-role client or call Supabase directly.
+- Public URL ingestion goes through `public-address.ts` and `public-html.ts`: HTTP/HTTPS on ports
+  80/443 only; resolve all addresses and reject localhost, private, link-local, reserved,
+  IPv4-mapped, and local-use NAT64 targets; pin the validated address; revalidate every redirect;
+  reject HTTPS-to-HTTP downgrades; and bound content type, charset, response size, timeout, and
+  non-identity content encodings. There is no JavaScript execution, authenticated-page fetch, OCR,
+  headless browser, or arbitrary protocol.
+- Document uploads use a browser helper that hashes and uploads bytes to a server-minted signed URL
+  with `x-upsert: false`, real progress, cancellation, and a pre-hash size guard. The server
+  re-downloads the object and verifies size, SHA-256, MIME type, and file signature before
+  extraction. Never accept the browser's claimed hash or size as proof.
+- The orchestration service enforces the 10 MiB file limit, 100,000 extracted-character limit,
+  10-source and 20-pack limits, duplicate detection scoped to the pack, one active attempt per
+  source, rolling-hour processing limits, a 60-second local operation budget, and the earlier of
+  that budget and PostgreSQL's processing deadline. A failed replacement preserves the previous
+  ready content and source ID.
+- Study-pack routes are `/study-packs` and `/study-packs/[id]`. They expose create/list/view/delete,
+  source add/preview/retry/replace/delete, status badges, word counts, and cleanup retry. Keep
+  course selection, search, advanced editing, and broader learning UI out of scope until approved.
+- The Phase 2A/2B migrations are applied to hosted Dawai and were live-verified; the Task 003 source
+  repository and schemas are narrowed, pgTAP coverage exists, and the preflight script is in
+  `supabase/scripts/preflight_ingestion_constraints.sql`. Hosted verification covered ingestion,
+  cross-user isolation, the fixed Storage cleanup transport, and cleanup-ledger behavior. The
+  authenticated study-pack browser flow, account-deletion draining, and the production background
+  cleanup worker remain unverified or unimplemented. Do not re-apply the migrations or make further
+  hosted changes without approval.
+- The Vercel Node.js runtime supports long functions but its request-body limit is below the 10 MiB
+  file limit. Direct-to-Storage signed uploads are required; deployment limits, function duration,
+  region, and the selected runtime remain unverified.
+
 ### Server, AI, and data
 
 - AI access goes through `AiProvider` (`src/server/ai/provider.ts`). Adapters may import vendor SDKs;
@@ -258,14 +382,21 @@ document it and enforce it in review. Do not weaken a rule to make an import com
 - Persist source provenance (page, timestamp, URL) with extracted segments so citations survive
   retrieval.
 - Keep the service-role Supabase key server-only. Prefer the publishable/anon key plus RLS for
-  user-scoped queries. Task 003 does not use a service-role client.
+  user-scoped queries. Task 004 Phase 2B adds a narrow server-only transport in
+  `src/server/supabase/service-role.ts`, an allow-listed RPC adapter, and a Storage adapter. They are
+  called only by authenticated Server Actions after `requireUser()`; never export the privileged
+  client, widen the allow-list, or wire it to the browser. Never expose the key, signed URLs,
+  processing tokens, or user content to the browser or logs.
 - Every user-owned table has RLS enabled and explicit per-operation policies for `authenticated`;
   `anon` has no table privileges or policies. Grants are column-scoped so clients cannot set
   ownership or system fields.
 - Migrations live in `supabase/migrations/` and are applied through the reviewed CLI flow. Back up
   first; never use a destructive reset against a hosted project.
 - Do not log prompts, source text, auth tokens, or user content by default. Redact secrets and
-  personal data.
+  personal data with `src/lib/security/redaction.ts`. Development logging must not forward browser
+  console output to the terminal, log Server Action arguments, or include full fetch URLs; keep the
+  auth callback out of incoming-request logs. Never log signed URLs, authorization headers, cookies,
+  processing tokens, or URL query/fragment credentials.
 - Add timeouts/cancellation and bounded retries to external calls. Fail visibly rather than silently
   returning fabricated content.
 
@@ -319,13 +450,42 @@ A change is complete only when:
 - [ ] README/AGENTS/.env.example are updated if the change affects them.
 - [ ] The completion report states what was verified and what remains unverified.
 
+## Public MVP release gates
+
+The public-release objective is real. Keep these tiers distinct in plans and reports.
+
+**Before continuing feature development:** complete the reviewed Git checkpoint for Task 004, the
+Phase A remediation, the Next.js security upgrade, and the Batch B cleanup; record a credential
+incident disposition; and keep the local definition of done green. Do not begin Task 005 while the
+checkpoint or the credential disposition is unresolved without explicit approval.
+
+**Before public deployment:** authenticated end-to-end ingestion verification; production runtime,
+region, request-body, and function-duration verification; production environment configuration;
+automated Storage cleanup and abandoned-upload handling; account deletion with associated data and
+Storage cleanup; AI usage limits and abuse protection; privacy disclosures and user controls;
+production error and cost monitoring; and end-to-end verification of the core learning experience.
+The Server Action request-body limit is below the 10 MiB file limit, so direct-to-Storage uploads
+must remain the only document path.
+
+**Deferred until commercial launch:** course selection, search, advanced editing, and broader
+learning-library UX; collaboration, sharing, roles, and institution administration; billing and
+usage analytics; additional AI vendors/models, media formats, and localization. Accessibility,
+security, data ownership, and the gates above are not deferred.
+
 ## Roadmap (requires approval)
 
-1. **Task 003 (implemented, pending review):** Profiles and the initial learning schema with RLS,
-   repository contracts, and integration tests.
-2. **Task 004:** AI provider adapter behind `AiProvider`, deterministic test double, usage/cost
+1. **Task 003 (merged):** Profiles and the initial learning schema with RLS, repository contracts,
+   and integration tests.
+2. **Task 004:** Study pack ingestion. Phase 1 added the parser layer, dependency evaluation, tests,
+   and migrations. Phase 2A hardened the database/security foundation, added pgTAP coverage, the
+   server-only RPC adapter, DOCX XML hardening, and the existing-data preflight. Phase 2B is
+   implemented: upload/processing workflow, minimal study-pack/source UI, Storage adapter, bounded
+   best-effort cleanup, and idempotent cleanup retries. The migrations are applied to hosted Dawai and
+   live ingestion, cross-user isolation, and the cleanup transport were verified. The authenticated
+   study-pack E2E suite, account-deletion draining path, production background cleanup worker, and
+   deployment limits remain outstanding and require approval.
+3. **Task 005:** AI provider adapter behind `AiProvider`, deterministic test double, usage/cost
    boundaries.
-3. **Task 005:** Document ingestion with source locators, chunking, and embeddings.
 4. **Task 006:** Retrieval, grounded tutoring, quizzes, and feedback.
 5. **Later:** Audio lessons/TTS, progress model, CI, automated accessibility checks, deployment.
 

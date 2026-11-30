@@ -2,6 +2,7 @@ import type { SupabaseServerClient } from "@/server/supabase/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { RepositoryError } from "@/server/db/errors";
+import type { CreateSourceInput, UpdateSourceInput } from "@/server/db/schemas";
 import { createLearningRepositories } from "@/server/db/supabase-repositories";
 
 type QueryResult = {
@@ -46,6 +47,11 @@ class FakeQuery implements PromiseLike<QueryResult> {
 
   is(...args: unknown[]): this {
     this.calls.push({ method: "is", args });
+    return this;
+  }
+
+  in(...args: unknown[]): this {
+    this.calls.push({ method: "in", args });
     return this;
   }
 
@@ -267,13 +273,47 @@ describe("source repository", () => {
         source_type: "text",
         title: "Cell notes",
         metadata: { language: "en" },
-        failure_message: null,
-        storage_path: null,
         source_url: null,
         text_content: "Cells are the unit of life.",
       },
     ]);
     expect(source).toMatchObject({ id: SOURCE_ID, type: "text", status: "pending" });
+  });
+
+  it("selects explicit safe source columns instead of a wildcard", async () => {
+    const { client, queries } = createFakeClient({ data: SOURCE_ROW, error: null });
+    const repositories = createLearningRepositories(client);
+
+    await repositories.sources.create({
+      studyPackId: STUDY_PACK_ID,
+      type: "text",
+      title: "Cell notes",
+      textContent: "Cells are the unit of life.",
+    });
+
+    const selected = String(hasCall(queries[0], "select")?.args[0]);
+
+    expect(selected).not.toBe("*");
+    expect(selected.split(",")).toEqual(
+      expect.arrayContaining(["id", "study_pack_id", "extracted_text", "content_hash"]),
+    );
+    expect(selected).not.toContain("processing_token");
+    expect(selected).not.toContain("processing_deadline");
+  });
+
+  it("updates only user-authored source fields", async () => {
+    const { client, queries } = createFakeClient({ data: SOURCE_ROW, error: null });
+    const repositories = createLearningRepositories(client);
+
+    const source = await repositories.sources.update(SOURCE_ID, {
+      title: "  Updated  ",
+      metadata: { language: "fr" },
+    });
+
+    expect(hasCall(queries[0], "update")?.args).toEqual([
+      { title: "Updated", metadata: { language: "fr" } },
+    ]);
+    expect(source).toMatchObject({ id: SOURCE_ID });
   });
 
   it("rejects an incompatible locator before touching the database", async () => {
@@ -291,7 +331,7 @@ describe("source repository", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("requires a locator when a source is marked ready", async () => {
+  it("rejects protected source fields before touching the database", async () => {
     const { client, from } = createFakeClient();
     const repositories = createLearningRepositories(client);
 
@@ -301,9 +341,54 @@ describe("source repository", () => {
         type: "document",
         title: "A document",
         status: "ready",
-      }),
+      } as unknown as CreateSourceInput),
     ).rejects.toMatchObject({ code: "invalid_input" });
+
+    await expect(
+      repositories.sources.update(SOURCE_ID, {
+        status: "ready",
+      } as unknown as UpdateSourceInput),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+
     expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe("storage cleanup repository", () => {
+  it("lists only delete_pending and deleting rows", async () => {
+    const { client, from, queries } = createFakeClient({
+      data: [
+        {
+          id: PROFILE_ID,
+          user_id: USER_ID,
+          source_id: SOURCE_ID,
+          attempt_id: null,
+          bucket_id: "source-files",
+          object_path: `${USER_ID}/${SOURCE_ID}/object`,
+          state: "delete_pending",
+          byte_size: 10,
+          delete_requested_at: "2026-11-02T00:00:00.000Z",
+          delete_not_before: "2026-11-02T00:00:00.000Z",
+          deleted_at: null,
+          delete_verified_at: null,
+          delete_verification: null,
+          retry_count: 0,
+          last_error: null,
+          created_at: "2026-11-02T00:00:00.000Z",
+          updated_at: "2026-11-02T00:00:00.000Z",
+        },
+      ],
+      error: null,
+    });
+    const repositories = createLearningRepositories(client);
+
+    const entries = await repositories.storageCleanup.listOpen();
+
+    expect(from).toHaveBeenCalledWith("storage_cleanup_ledger");
+    expect(hasCall(queries[0], "in")?.args).toEqual(["state", ["delete_pending", "deleting"]]);
+    expect(hasCall(queries[0], "neq")).toBeUndefined();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.state).toBe("delete_pending");
   });
 });
 

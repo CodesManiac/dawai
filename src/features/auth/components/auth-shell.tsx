@@ -32,8 +32,8 @@ const sessionSteps = [
 
 /**
  * Split-screen shell shared by every auth screen. The left column previews the
- * product direction; it is labeled as planned so it never implies shipped
- * functionality.
+ * product direction and distinguishes available study-pack ingestion from
+ * planned learning features.
  */
 function AuthShell({ eyebrow, title, description, children, footer, className }: AuthShellProps) {
   return (
@@ -61,7 +61,7 @@ function AuthShell({ eyebrow, title, description, children, footer, className }:
 
         <div className="relative mt-12">
           <p className="text-[0.625rem] font-bold tracking-[0.16em] text-ink-muted/70 uppercase">
-            Planned learning flow
+            Learning journey
           </p>
           <ol className="mt-4 space-y-4">
             {sessionSteps.map((item) => (
@@ -82,8 +82,8 @@ function AuthShell({ eyebrow, title, description, children, footer, className }:
             ))}
           </ol>
           <p className="mt-6 border-t border-border pt-4 text-[0.6875rem] leading-relaxed text-ink-muted/60">
-            These learning features are not built yet. Task 003 covers accounts, sessions, and the
-            learning database foundation.
+            Study packs and source ingestion are available today. Grounded tutoring, recall
+            practice, and audio lessons are planned.
           </p>
         </div>
       </aside>

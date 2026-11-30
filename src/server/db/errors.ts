@@ -11,6 +11,7 @@ export const REPOSITORY_ERROR_CODES = [
   "not_found",
   "conflict",
   "forbidden",
+  "limit_reached",
   "unavailable",
   "unknown",
 ] as const;
@@ -22,6 +23,7 @@ const SAFE_MESSAGES: Record<RepositoryErrorCode, string> = {
   not_found: "The requested record was not found.",
   conflict: "That change conflicts with an existing record.",
   forbidden: "You do not have permission to perform this action.",
+  limit_reached: "You have reached the maximum allowed for this action.",
   unavailable: "The database request could not be completed. Please try again.",
   unknown: "The database request could not be completed.",
 };
@@ -67,6 +69,15 @@ export function mapRepositoryError(
       return new RepositoryError("forbidden", operation, { cause: error });
     case "PGRST116":
       return new RepositoryError("not_found", operation, { cause: error });
+    case "P0001":
+      if (
+        error.message === "study_pack_limit_reached" ||
+        error.message === "source_limit_reached"
+      ) {
+        return new RepositoryError("limit_reached", operation, { cause: error });
+      }
+
+      return new RepositoryError("unknown", operation, { cause: error });
     default:
       if (error?.code?.startsWith("08")) {
         return new RepositoryError("unavailable", operation, { cause: error });

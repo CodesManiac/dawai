@@ -7,7 +7,15 @@ import type {
   UpdateSourceInput,
   UpdateStudyPackInput,
 } from "@/server/db/schemas";
-import type { Course, Profile, Source, StudyPack, StudyPackListFilter } from "@/server/db/types";
+import type {
+  Course,
+  Profile,
+  Source,
+  SourceIngestionAttempt,
+  StorageCleanupEntry,
+  StudyPack,
+  StudyPackListFilter,
+} from "@/server/db/types";
 
 /**
  * Repository contracts for the learning database.
@@ -47,9 +55,22 @@ export interface SourceRepository {
   delete(id: string): Promise<boolean>;
 }
 
+export interface SourceAttemptRepository {
+  getById(id: string): Promise<SourceIngestionAttempt | null>;
+  listBySourceIds(sourceIds: string[]): Promise<SourceIngestionAttempt[]>;
+}
+
+export interface StorageCleanupRepository {
+  listBySourceIds(sourceIds: string[]): Promise<StorageCleanupEntry[]>;
+  /** Only rows waiting for verified deletion (`delete_pending` or `deleting`). */
+  listOpen(): Promise<StorageCleanupEntry[]>;
+}
+
 export interface LearningRepositories {
   profiles: ProfileRepository;
   courses: CourseRepository;
   studyPacks: StudyPackRepository;
   sources: SourceRepository;
+  sourceAttempts: SourceAttemptRepository;
+  storageCleanup: StorageCleanupRepository;
 }

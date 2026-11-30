@@ -28,7 +28,9 @@ export default defineConfig({
   ],
   webServer: {
     command: process.env.CI ? "npm run build && npm run start" : "npm run dev",
-    url: baseURL,
+    // Guest route tests land on /sign-in. Use it as the readiness probe so the
+    // dev server compiles the redirect target before a test navigation starts.
+    url: `${baseURL}/sign-in`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },
