@@ -7,12 +7,17 @@ Regenerate client types with the Supabase CLI when a linked database is availabl
 mappings in sync.
 
 Task 004 Phase 2A adds the ingestion migrations in the same folder. They are applied to the hosted
-Dawai project; the files remain uncommitted in this checkout. The Task 003 source repository and
+Dawai project and committed in `94f92bd`. The Task 003 source repository and
 schemas remain narrowed to the restricted grants: authenticated callers can create only user-authored
 source fields and update only `title`/`metadata`. Processing, storage, extraction, and attempt state
 are written by the server-only service-role RPC adapter. Phase 2B adds read-only attempt and cleanup
 repository methods for the ingestion UI and service orchestration; it does not widen client writes.
 See “Task 004 Phase 2A/2B migrations” below.
+
+Task 005 Phase C is implemented locally (uncommitted). Governance migrations exist under `supabase/migrations/20261202090000/01/02_ai_governance_*` (schema, RLS/grants, service-only RPCs) with pgTAP coverage in `supabase/tests/ai_governance.test.sql`. The durable Postgres governor adapter is `src/server/ai/durable-governor.ts` and uses a narrow service-role RPC allow-list (`src/server/supabase/ai-governance-transport.ts`). No hosted AI migration has been applied and live provider execution remains blocked in `AiInvocationService`.
+Task 005 is specification-only for live execution. Its proposed AI usage tables, price snapshots, governance RPCs, and
+RLS policies in `docs/specs/task-005-ai-infrastructure.md` are not implemented; no AI migration
+exists.
 
 ## Schema
 

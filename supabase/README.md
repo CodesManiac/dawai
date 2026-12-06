@@ -27,7 +27,8 @@ supabase/
 The Task 003 migrations create `profiles`, `courses`, `study_packs`, and `sources`, enable RLS, apply
 column-level grants, add the same-owner foreign keys, and provision profiles from `auth.users`. The
 Task 004 files add ingestion metadata, protected RPCs, and private Storage. They are applied to the
-hosted Dawai project; the files remain uncommitted in this checkout.
+hosted Dawai project and committed in `94f92bd`. Task 005 Phase C adds local-only governance migrations (`20261202090000/01/02_ai_governance_*`) and pgTAP coverage (`supabase/tests/ai_governance.test.sql`) verified on a disposable local Postgres 17 harness; no hosted AI migration has been applied. Task 005 Phase A is specification-only; no AI usage
+table, price snapshot, governance RPC, or AI migration exists.
 
 ## Task 003 migrations
 
