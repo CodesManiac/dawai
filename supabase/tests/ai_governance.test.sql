@@ -4,7 +4,7 @@ set search_path = public, extensions;
 -- pgtap preloaded in disposable harness; Supabase CLI also supports extension creation.
 create extension if not exists pgtap with schema extensions;
 
-select plan(136);
+select plan(138);
 
 -- Disposable identities.
 insert into auth.users (
@@ -1839,6 +1839,37 @@ select is(public.ai_test_sqlstate($sql$ select * from public.dawai_ai_prepare_su
 select is(public.ai_test_sqlstate($sql$ select * from public.dawai_ai_finalize_subject_deidentification('e5e5e5e5-eeee-4eee-8eee-eeeeeeeeeeee') $sql$), '42501', 'authenticated cannot finalize subject de-identification');
 
 reset role;
+
+-- Migration security hardening regressions (Task 005 pre-apply)
+select is(
+  (
+    select count(*)::int
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind = 'r'
+      and c.relname in (
+        'ai_usage_limits','ai_accounting_subjects','ai_entitlements','ai_subject_entitlements',
+        'ai_model_prices','ai_operations','ai_usage_counters','ai_in_flight_counters',
+        'ai_operation_events','ai_reconciliation_cases'
+      )
+      and c.relrowsecurity
+  ),
+  10,
+  'all 10 governance tables have RLS enabled (schema migration is security-self-contained)'
+);
+
+select is(
+  (
+    select count(*)::int
+    from information_schema.role_routine_grants
+    where routine_schema = 'public'
+      and routine_name in ('dawai_ai_guard_price_immutable','dawai_ai_guard_event_append_only')
+      and grantee in ('anon','authenticated','PUBLIC')
+  ),
+  0,
+  'trigger helper functions are not executable by anon/authenticated/public'
+);
 
 select * from finish();
 rollback;
