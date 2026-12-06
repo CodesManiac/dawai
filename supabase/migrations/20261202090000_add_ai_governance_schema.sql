@@ -416,13 +416,33 @@ create trigger ai_reconciliation_cases_set_updated_at
   before update on public.ai_reconciliation_cases
   for each row execute function public.dawai_set_updated_at();
 
-revoke all on table public.ai_model_prices from public, anon, authenticated;
-revoke all on table public.ai_operations from public, anon, authenticated;
-revoke all on table public.ai_operation_events from public, anon, authenticated;
-revoke all on table public.ai_reconciliation_cases from public, anon, authenticated;
-revoke all on table public.ai_usage_counters from public, anon, authenticated;
-revoke all on table public.ai_in_flight_counters from public, anon, authenticated;
+-- Security boundary ---------------------------------------------------------
+-- This migration is self-contained: RLS and privilege revocations are applied
+-- here so no intermediate state leaves governance tables/functions externally
+-- accessible if later migrations are delayed or fail. Migration 001 repeats
+-- these controls idempotently as defense-in-depth.
+
+alter table public.ai_usage_limits enable row level security;
+alter table public.ai_accounting_subjects enable row level security;
+alter table public.ai_entitlements enable row level security;
+alter table public.ai_subject_entitlements enable row level security;
+alter table public.ai_model_prices enable row level security;
+alter table public.ai_operations enable row level security;
+alter table public.ai_usage_counters enable row level security;
+alter table public.ai_in_flight_counters enable row level security;
+alter table public.ai_operation_events enable row level security;
+alter table public.ai_reconciliation_cases enable row level security;
+
 revoke all on table public.ai_usage_limits from public, anon, authenticated;
+revoke all on table public.ai_accounting_subjects from public, anon, authenticated;
 revoke all on table public.ai_entitlements from public, anon, authenticated;
 revoke all on table public.ai_subject_entitlements from public, anon, authenticated;
-revoke all on table public.ai_accounting_subjects from public, anon, authenticated;
+revoke all on table public.ai_model_prices from public, anon, authenticated;
+revoke all on table public.ai_operations from public, anon, authenticated;
+revoke all on table public.ai_usage_counters from public, anon, authenticated;
+revoke all on table public.ai_in_flight_counters from public, anon, authenticated;
+revoke all on table public.ai_operation_events from public, anon, authenticated;
+revoke all on table public.ai_reconciliation_cases from public, anon, authenticated;
+
+revoke all on function public.dawai_ai_guard_price_immutable() from public, anon, authenticated;
+revoke all on function public.dawai_ai_guard_event_append_only() from public, anon, authenticated;
