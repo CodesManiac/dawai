@@ -4,9 +4,12 @@ Dawai is an AI-powered learning companion for documents, webpages, and education
 product direction is source-grounded explanation, audio lessons, interactive tutoring, quizzes, and
 personalized feedback.
 
-> **Current state: Task 004 — Study Pack Ingestion, Phase 2B plus Batch B local remediation
-> (implemented, live-verified, pending commit).**
-> Task 002 authentication and Task 003’s learning database remain implemented: email/password
+**Product philosophy:** "Don't just summarize what I'm supposed to learn. Teach me until I
+understand it."
+
+> **Current state: Task 004 merged at `94f92bd`; Task 005 Phases A–C accepted locally on
+> `feat/task-005-ai-infrastructure` (uncommitted). Phase D remains pending.**
+> Task 002 authentication and Task 003’s learning database remain the merged baseline: email/password
 > accounts, server-validated sessions, a protected dashboard, Supabase Auth flows, and `profiles`,
 > `courses`, study packs, and sources with database-enforced ownership and RLS. Task 004 Phase 1 added
 > the server-only parser layer for PDF, DOCX, TXT, and HTML. Phase 2A hardened the ingestion database
@@ -17,15 +20,24 @@ personalized feedback.
 > extraction, duplicate detection, replacement, retry, cancellation, a 60-second operation deadline,
 > bounded best-effort cleanup, and idempotent cleanup retries.
 >
-> The three ingestion migrations are applied to hosted Dawai. Live ingestion, cross-user isolation,
-> the fixed Storage cleanup transport (exercised with `runStorageCleanup()`), and the cleanup ledger
-> were verified against the hosted project. The database was returned to baseline: one original auth
-> user, zero Storage objects, zero cleanup debt, and four preserved terminal cleanup ledger entries.
-> The migrations and Task 004 code are still uncommitted in this checkout. There is no production
-> background cleanup worker, no account-deletion draining path, and no authenticated study-pack E2E
-> suite; deployment runtime limits remain unverified. The application runs on Next.js 16.4.6 after
-> the November 2026 security patch. Live AI calls, retrieval, quizzes, and TTS remain intentionally
-> unimplemented.
+> The three ingestion migrations are applied to hosted Dawai and committed in `94f92bd`. Live
+> ingestion, cross-user isolation, the fixed Storage cleanup transport (exercised with
+> `runStorageCleanup()`), and the cleanup ledger were verified against the hosted project. The
+> database was returned to baseline: one original auth user, zero Storage objects, zero cleanup debt,
+> and four preserved terminal cleanup ledger entries. There is no production background cleanup
+> worker, no account-deletion draining path, and no authenticated study-pack E2E suite; deployment
+> runtime limits remain unverified. The application runs on Next.js 16.4.6 after the November 2026
+> security patch.
+>
+> Task 005 Phase A (specification) is accepted. Phase B (server-only provider-neutral AI
+> infrastructure, fake provider, bounded invocation, config/policy gates, tests) is accepted. Phase C
+> (durable governance schema/RLS/RPC migrations, atomic reservation/begin/settle/release/uncertain/
+> reconcile/expire-stale RPCs, Postgres-backed durable governor, pgTAP/concurrency/integration
+> verification on disposable local Postgres 17) is locally implemented, verified, and accepted.
+> The three Phase C governance migrations are **not applied to hosted Supabase**. Live AI execution is
+> **unconditionally disabled** (`AiInvocationService` hard block), initial paid AI budget is **$0**,
+> and no production model is selected. Phase D (controlled live-provider evaluation) remains pending.
+> Task 006 (source-grounded lesson generation) is upcoming.
 >
 > **Release objective:** Dawai is intended to become a publicly accessible MVP that real users can
 > register for and use, not only a private learning tool or demonstration. The mandatory public-MVP
@@ -69,8 +81,8 @@ personalized feedback.
   and bounds content type, encoding, response size, and time.
 - Forward-only ingestion migrations for attempt metadata, protected RPCs, a durable cleanup ledger,
   service-only abuse limits, concurrency-safe 10-source/20-pack limits, duplicate detection, and a
-  private `source-files` Storage boundary. They are applied to hosted Dawai and were live-verified;
-  the files remain uncommitted.
+  private `source-files` Storage boundary. They are applied to hosted Dawai, were live-verified, and
+  are committed in `94f92bd`.
 - A narrow server-only service-role transport, ingestion RPC adapter, and Storage adapter with zod
   validation, stable error codes, path validation, and no exported privileged client. It is wired
   only to authenticated Server Actions.
@@ -123,11 +135,11 @@ notice instead of forms. No credential is logged or rendered.
 
 ### Apply the learning migrations
 
-Task 003 and Task 004 migrations are applied to the hosted Dawai project. A fresh checkout still
-needs the reviewed CLI flow before it can reproduce that state. Do **not** re-apply migrations or
-push a changed migration history without review: the hosted schema is the current source of truth,
-and the Task 004 files are uncommitted in this checkout. The Phase 2B UI and Server Actions are wired
-to the applied columns and RPCs. The pgTAP suites and preflight passed locally; live ingestion,
+Task 003 and Task 004 migrations are applied to the hosted Dawai project and committed in
+`94f92bd`. A fresh checkout still needs the reviewed CLI flow before it can reproduce that state. Do
+**not** re-apply migrations or push a changed migration history without review: the hosted schema is
+the current source of truth. The Phase 2B UI and Server Actions are wired to the applied columns and
+RPCs. The pgTAP suites and preflight passed locally; live ingestion,
 cross-user isolation, and the cleanup transport were verified separately against hosted Dawai. To
 inspect the migration history:
 
@@ -244,16 +256,21 @@ integration for them and unused runtime dependencies would be dead weight:
 
 | Area           | Package(s)      | Verified version                       |
 | -------------- | --------------- | -------------------------------------- |
-| AI SDK         | `ai`            | 7.0.159                                |
-| AI React hooks | `@ai-sdk/react` | 4.0.163                                |
+| AI SDK         | `ai`            | 7.0.186                                |
+| AI React hooks | `@ai-sdk/react` | 4.0.191                                |
 | Retrieval      | `pgvector`      | Postgres extension, not an npm package |
+
+The AI SDK versions in this table were re-checked in Phase A on **30 November 2026** but are still
+not installed. `ai@7.0.186` requires Node `>=22` and accepts Zod `^3.25.76 || ^4.1.8`; the repository
+has Node 24 and Zod 4.6.7. `@ai-sdk/react` is not needed for the server-only provider layer.
 
 OCR, a headless browser, and a separate ZIP library are intentionally not dependencies. The DOCX
 proof of concept uses a bounded custom ZIP validator; PDF text extraction does not render pages.
 
-The AI boundary currently uses framework-neutral contracts in `src/server/ai/provider.ts`. A future
-adapter can wrap the Vercel AI SDK without changing feature code. `pgvector`, embeddings, retrieval,
-and adjacent AI dependencies remain deferred.
+The AI boundary currently uses framework-neutral contracts in `src/server/ai/provider.ts`. Task 005
+Phase A proposes Vercel AI SDK 7 through AI Gateway behind that boundary, with a deterministic fake
+and durable usage governance; see the specification. No adapter or dependency is installed.
+`pgvector`, embeddings, retrieval, and adjacent AI dependencies remain deferred.
 
 ### Why not TypeScript 7 or ESLint 10?
 
@@ -544,13 +561,22 @@ and current accessibility gaps: `/design-system`.
 
 ## Environment variables
 
-| Variable                               | Scope       | Status in Task 004 Phase 2B                                               |
-| -------------------------------------- | ----------- | ------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                  | Public      | Read; defaults to `http://localhost:3000`. Set in production.             |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Public      | Required for auth and learning data. Validated as an absolute URL.        |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public      | Required for auth/data. Publishable or legacy anon key; secrets rejected. |
-| `SUPABASE_SERVICE_ROLE_KEY`            | Server only | Read by the server-only ingestion RPC/Storage transport; never shipped.   |
-| `AI_GATEWAY_API_KEY`                   | Server only | Reserved for a future AI task. Not read. Never expose.                    |
+| Variable                                    | Scope       | Status                                                                        |
+| ------------------------------------------- | ----------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                       | Public      | Read; defaults to `http://localhost:3000`. Set in production.                 |
+| `NEXT_PUBLIC_SUPABASE_URL`                  | Public      | Required for auth and learning data. Validated as an absolute URL.            |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`      | Public      | Required for auth/data. Publishable or legacy anon key; secrets rejected.     |
+| `SUPABASE_SERVICE_ROLE_KEY`                 | Server only | Read by the server-only ingestion RPC/Storage transport; never shipped.       |
+| `AI_PROVIDER`                               | Server only | Task 005 provider selector (`fake` or `gateway`). No default.                 |
+| `AI_ALLOW_FAKE_PROVIDER`                    | Server only | Must be `true` for fake mode; fake is forbidden in production.                |
+| `AI_LIVE_EXECUTION_ENABLED`                 | Server only | Default `false`. Live execution remains blocked without Phase C/D gates.      |
+| `AI_PAID_SPEND_CEILING_MICROS`              | Server only | Must be `0` for the currently approved live-evaluation gate.                  |
+| `AI_FREE_CREDIT_EVALUATION_APPROVED`        | Server only | Separate verification gate; does not authorize paid spend.                    |
+| `AI_FREE_CREDIT_PRIVACY_VERIFIED`           | Server only | Separate ZDR/no-training/privacy verification gate.                           |
+| `AI_FREE_CREDIT_CHARGE_PROTECTION_VERIFIED` | Server only | Separate charge-protection gate.                                              |
+| `AI_GATEWAY_API_KEY`                        | Server only | Server-only Gateway key. Never expose; not read by Phase B production wiring. |
+| `AI_FINGERPRINT_SECRET`                     | Server only | Server-only HMAC secret for keyed AI request fingerprints.                    |
+| `AI_FINGERPRINT_KEY_VERSION`                | Server only | Fingerprint key version for future rotation/de-identification.                |
 
 Copy `.env.example` to `.env.local` and keep real credentials out of git. Do not add a secret to a
 `NEXT_PUBLIC_*` variable. A malformed or missing Supabase configuration produces an actionable
@@ -572,6 +598,10 @@ npm run test:e2e      # Playwright; starts the dev server
 npx vitest run src/server/documents src/features/ingestion  # Parsers, SSRF, Storage, service, upload, UI
 npx supabase test db supabase/tests/learning_database.test.sql  # pgTAP, needs local Supabase
 npx supabase test db supabase/tests/ingestion_security.test.sql  # ingestion pgTAP, needs local Supabase
+bash scripts/run-pgtap-suites.sh fresh                          # validated pgTAP (disposable Postgres 17)
+bash scripts/run-pgtap-suites.sh populated                      # validated pgTAP populated-upgrade path
+bash scripts/ai-governance-integration.sh                       # real durable-governor integration (disposable Postgres 17)
+node scripts/ai-governance-deadlock-regression.mjs              # concurrent deadlock regression
 ```
 
 Auth E2E tests call the configured Supabase project for invalid-credential, invalid-link, and reset
@@ -779,14 +809,17 @@ deployment is not treated as complete while any mandatory requirement is outstan
 
 ### Required before continuing feature development
 
-- Finish the reviewed Git checkpoint that includes Task 004, the Phase A remediation, the Next.js
-  security upgrade, and this remediation batch. Task 004 and its three ingestion migrations are
-  still uncommitted.
-- Record a credential-incident disposition. The incident remains open until a retained artifact or
-  hosted Auth audit evidence identifies the affected session or key, and any required revocation or
-  rotation is authorized and recorded.
+- Task 004 checkpoint: complete. Task 004, its Phase A remediation, the Next.js security upgrade, the
+  Batch B cleanup, and the three ingestion migrations are merged at `94f92bd`.
+- Targeted credential remediation was completed through supported global sign-out and is documented in
+  `docs/security/credential-remediation.md`. Residual forensic uncertainty remains because the
+  original artifact was unavailable and historical token exposure could not be conclusively
+  classified; do not reopen the historical investigation or perform additional credential
+  remediation.
 - Keep the local definition of done green: formatting, lint, typecheck, unit tests, production
   build, isolated guest E2E, and the reviewed database tests.
+- Task 005 Phase A is authorized for documentation review only. Phase B-D, live AI calls, new
+  dependencies, and AI migrations still require explicit approval.
 
 ### Required before public deployment
 
@@ -816,31 +849,28 @@ Accessibility, security, data ownership, and the mandatory release checks above 
 
 ## Scope and next steps
 
-Intentionally **not** implemented in Task 004 Phase 2B: course selection in the study-pack UI,
-search, advanced editing, OCR, the production Storage background cleanup worker, account-deletion
-draining, chunking, RAG/pgvector, live AI providers, quizzes, TTS, analytics, billing, and CI
-workflows. The parser, ingestion orchestration, Storage adapter, and study-pack UI are implemented;
-the migrations are applied to hosted Dawai and the tested live paths passed. The Task 004 work is
-still uncommitted.
+Intentionally **not** implemented in Task 004: course selection in the study-pack UI, search,
+advanced editing, OCR, the production Storage background cleanup worker, account-deletion draining,
+chunking, RAG/pgvector, live AI providers, quizzes, TTS, analytics, billing, and CI workflows. The
+parser, ingestion orchestration, Storage adapter, and study-pack UI are implemented; the migrations
+are applied to hosted Dawai, the tested live paths passed, and Task 004 is merged at `94f92bd`.
 
-Task 003 is merged. Task 004 Phase 2B (study-pack ingestion) is implemented and live-verified; the
-Batch B local remediation is complete in this working tree. Both await a reviewed commit. Do not
-re-apply hosted migrations, create or change hosted Storage resources, rotate credentials, run
-additional hosted ingestion, deploy, or start Task 005 without explicit authorization. Recommended
-order:
+Task 003 is merged. Task 004 (study-pack ingestion) is merged and live-verified. Task 005 Phase A is
+a documentation-only specification under owner review; no AI code, dependency, migration, or live
+call exists. Do not re-apply hosted migrations, create or change hosted Storage resources, rotate
+credentials, run additional hosted ingestion, deploy, begin Task 005 Phase B-D, or make live AI calls
+without explicit authorization. Recommended order:
 
 1. **Task 003 (merged):** Profiles and the initial learning schema with RLS, repository contracts,
    and integration tests.
-2. **Task 004 Phase 2A (implemented, applied):** Hardened migrations, pgTAP coverage, abuse limits,
-   cleanup fencing, server-only RPC adapter, DOCX XML hardening, and the existing-data preflight.
-3. **Task 004 Phase 2B plus Batch B (implemented, live-verified, uncommitted):** Upload/processing
-   workflow, minimal study-pack/source UI, Storage adapter, and idempotent cleanup retries. Batch B
-   adds the Node 24 runtime pin, stale-copy cleanup, guest E2E stabilization, credential
-   reconciliation, and public-MVP gate documentation. The authenticated study-pack E2E suite,
-   account-deletion draining path, production background worker, and deployment limits remain
-   outstanding.
-4. **Task 005:** AI provider adapter behind `AiProvider` with a deterministic test double and
-   usage/cost boundaries.
+2. **Task 004 (merged at `94f92bd`):** Parser layer, hardened ingestion migrations, pgTAP coverage,
+   service-only RPC adapter, study-pack/source UI, Storage adapter, and idempotent cleanup retries.
+   The authenticated study-pack E2E suite, account-deletion draining path, production background
+   worker, and deployment limits remain outstanding.
+3. **Task 005 Phase A (under review):** AI infrastructure and usage-governance specification. No
+   implementation is authorized by this document. Phases B-D require owner approval.
+4. **Task 005 Phase B-D (pending):** Provider-neutral adapter, deterministic test double, durable
+   budgets/ledger, and controlled live evaluation.
 5. **Task 006:** Retrieval, grounded tutoring, quizzes, and feedback.
 6. **Later:** Audio lessons/TTS, progress model, CI, automated accessibility checks, deployment.
 
